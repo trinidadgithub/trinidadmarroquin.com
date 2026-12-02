@@ -1,13 +1,13 @@
 +++
 title = "The NetBox Token Worked. The VM Response Didn't."
-date = 2026-11-06T00:00:00-05:00
+date = 2026-12-02T00:00:00-06:00
 draft = false
 description = 'A Terraform plan blocked by slow NetBox VM-detail responses after v2 token authentication was fixed, and a field-limited preflight that avoided the same path.'
 tags = ['netbox', 'terraform', 'api', 'performance', 'vsphere', 'troubleshooting', 'operations']
 categories = ['field-notes']
 +++
 
-The first failure looked like authentication. After switching to a NetBox v2 API token, `terraform plan` stopped at the provider's status request:
+On November 5, 2026, the first failure looked like authentication. After switching to a NetBox v2 API token, `terraform plan` stopped at the provider's status request:
 
 ```text
 GET /status/: 403 Invalid v1 token

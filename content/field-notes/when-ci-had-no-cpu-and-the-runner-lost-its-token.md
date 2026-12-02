@@ -1,13 +1,13 @@
 +++
 title = 'When CI Had No CPU and the Runner Lost Its Token'
-date = 2026-11-06T00:00:00-05:00
+date = 2026-12-02T00:00:00-06:00
 draft = false
 description = 'A GitLab Runner incident with two independent blockers: CPU requests prevented job pods from scheduling, then an expired service-account token stopped the runner from using the Kubernetes API.'
-tags = ['gitlab', 'kubernetes', 'rke2', 'ci', 'scheduling', 'capacity', 'incident-response']
+tags = ['gitlab', 'kubernetes', 'rke2', 'cicd', 'scheduling', 'capacity', 'incident-response']
 categories = ['field-notes']
 +++
 
-An operator reported that CI jobs on a shared GitLab Runner had stopped starting. The runner still appeared online, but job pods were waiting in the engineering RKE2 cluster. The scheduler had an unambiguous complaint:
+On November 5, 2026, an operator reported that CI jobs on a shared GitLab Runner had stopped starting. The runner still appeared online, but job pods were waiting in the engineering RKE2 cluster. The scheduler had an unambiguous complaint:
 
 ```text
 0/13 nodes are available: 10 Insufficient cpu,
