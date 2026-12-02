@@ -29,7 +29,7 @@ helper       25m
 total     2,125m
 ```
 
-The scheduler places a pod against *requested* CPU still available on an eligible node. Idle-looking CPU utilization is not enough if reservations leave fewer than 2,125m on each worker. Nor can a 2,125m pod combine 1,000m free on one worker with 1,125m on another.
+The scheduler places a pod against *requested* CPU still available on an eligible node. [Kubernetes resource-management documentation](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#how-pods-with-resource-requests-are-scheduled) distinguishes requests from actual utilization, while [GitLab's Kubernetes executor reference](https://docs.gitlab.com/runner/executors/kubernetes/#cpu-requests-and-limits) defines the build, service, and helper request settings. Idle-looking CPU utilization is not enough if reservations leave fewer than 2,125m on each worker. Nor can a 2,125m pod combine 1,000m free on one worker with 1,125m on another.
 
 The snapshots changed as jobs came and went. Shortly after I started checking, several workers again had room for a job pod and none was Pending. By 19:09, the most room left on any worker was 2,075m, and the least was 175m; two job pods were Pending. The 2,075m figure was just **50m short** of one standard job request. Those are point-in-time request balances, not a measure of physical CPU utilization or proof that every job was blocked for the entire interval.
 
@@ -39,7 +39,7 @@ Scaling the runner alone could not create a scheduler slot. But CPU pressure no 
 
 The old runner's logs repeatedly said `Getting job pod status Unauthorized`. Its Kubernetes service account had pod-access RBAC, so I checked authentication separately. A request from that pod using its mounted token to list pods returned **HTTP 401**. Decoding the token's expiration claim, without publishing the token itself, showed it had expired at **18:51:16 UTC**. That was more than half an hour *after* the first CPU-related scheduling event.
 
-This order matters. An expired token cannot explain the earlier 18:18 scheduler failure. Conversely, freeing worker CPU would not make a token that returned 401 work again. The available evidence proves the token in that pod was expired and rejected; it does not establish *why* a fresh token was not available to the runner. Token projection, rotation, mounting, and the runner's behavior would require a separate follow-up. A GitLab UI status of “online” was not a test of the runner's Kubernetes API credentials.
+This order matters. An expired token cannot explain the earlier 18:18 scheduler failure. Conversely, freeing worker CPU would not make a token that returned 401 work again. The available evidence proves the token in that pod was expired and rejected; it does not establish *why* a fresh token was not available to the runner. [Kubernetes documents short-lived projected service-account tokens](https://kubernetes.io/docs/concepts/storage/projected-volumes/#serviceaccounttoken-projected-volumes), but token projection, rotation, mounting, and the runner's behavior in this pod would require a separate follow-up. A GitLab UI status of “online” was not a test of the runner's Kubernetes API credentials.
 
 There were still active jobs associated with the old pod. Replacing or deleting it immediately could have interrupted them. Instead, I scaled the GitLab Runner Deployment from one replica to two. The original pod stayed running while the additional pod came up. A read-only Kubernetes API check from the new pod returned **HTTP 200** with its own service-account token, and its logs showed it accepted the reported retry. That retry subsequently succeeded.
 
@@ -55,3 +55,13 @@ For an incident with this shape, I would keep two tracks visible in the handoff:
 The runner configuration allowed high concurrency, but that number was not a capacity plan. Two additional workers at the existing 6-CPU size were recommended to give the queue more room; at most two 2,125m job requests would fit on an otherwise empty 6-CPU worker before overhead and other pods. That recommendation was not itself evidence that worker capacity had already increased during this recovery check.
 
 The observable result was specific: the new runner accepted a stalled retry and the job succeeded, while CPU-based Pending pods and the old pod's credential problem remained to be addressed. The useful lesson was not “restart the runner” or “add nodes.” It was to check the scheduler's resource boundary and the runner's API boundary independently—even when both failures present to the operator as the same queue of CI jobs that will not start.
+
+## References
+
+- [Kubernetes resource management for Pods and containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) — requests, allocatable resources, and scheduling.
+- [Kubernetes taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) — why untolerated control-plane taints exclude nodes.
+- [Kubernetes Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/) — projected service-account tokens and authentication.
+- [Kubernetes projected volumes](https://kubernetes.io/docs/concepts/storage/projected-volumes/#serviceaccounttoken-projected-volumes) — service-account token projection and expiration.
+- [GitLab Runner Kubernetes executor](https://docs.gitlab.com/runner/executors/kubernetes/) — job pod containers, CPU requests, and Kubernetes API permissions.
+
+The event timestamps, token expiration, HTTP responses, CPU-request snapshot, and retry outcome are incident observations retained in the operator session; the references above describe the platform behavior behind them.

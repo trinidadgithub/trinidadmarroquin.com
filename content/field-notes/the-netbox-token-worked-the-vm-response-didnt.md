@@ -17,7 +17,7 @@ That error was useful, but it was not the whole incident. Once the provider acce
 
 ## The Error Moved
 
-The Terraform configuration used `e-breuninger/netbox` v5.5.0. The v2 token needed the provider to send `Authorization: Bearer` with the complete token, rather than treating it as an old `Token` credential. After that was corrected, the earlier `Invalid v1 token` response disappeared. A successful `GET /api/status/` and the provider's cluster lookup showed that authentication and at least some NetBox reads worked.
+The Terraform configuration used `e-breuninger/netbox` v5.5.0. [NetBox's API authentication documentation](https://netboxlabs.com/docs/netbox/en/stable/integrations/rest-api/#authenticating-to-the-api) specifies `Authorization: Bearer` for the complete v2 token rather than the legacy `Token` scheme; the [provider added v2 support in v5.3.0](https://github.com/e-breuninger/terraform-provider-netbox/releases/tag/v5.3.0). After that was corrected, the earlier `Invalid v1 token` response disappeared. A successful `GET /api/status/` and the provider's cluster lookup showed that authentication and at least some NetBox reads worked.
 
 The next plan did not complete. Multiple `netbox_virtual_machine` resources failed on requests shaped like this:
 
@@ -49,7 +49,7 @@ curl -sS -o /dev/null --max-time 60 \
   'https://<netbox-host>/api/virtualization/virtual-machines/<id>/?omit=config_context'
 ```
 
-The full request returned HTTP 200, so this was not an across-the-board authorization failure. The filtered request showed that finding the VM by ID was fast. Omitting `config_context` while leaving the rest of the response intact narrowed the expensive path much more specifically than `?fields=id,name` alone.
+The full request returned HTTP 200, so this was not an across-the-board authorization failure. The filtered request showed that finding the VM by ID was fast. Omitting `config_context` while leaving the rest of the response intact narrowed the expensive path much more specifically than `?fields=id,name` alone. [NetBox documents both `fields` and `omit`](https://netboxlabs.com/docs/netbox/en/stable/integrations/rest-api/#specifying-fields) as ways to control response shape and the cost of related-field serialization.
 
 That comparison implicated inclusion of `config_context` in the response, but it did **not** identify the server-side mechanism. Cache population, context rendering, database work, or another dependency of that field still needed NetBox-side logs and measurements. Nor did one fast omission prove every VM response would behave identically. The evidence was sufficient to give the NetBox administrator an exact endpoint, query variation, and timing to investigate; it was not proof that changing Terraform module code would repair the server.
 
@@ -66,3 +66,12 @@ the preflight completed its NetBox, vCenter, DNS, and network checks. It correct
 Terraform itself still refreshed full VM records. A later fresh plan, even with a longer request timeout and serial execution, failed on existing NetBox VM reads. The saved plan artifact was marked incomplete and not applyable. I did not turn a passing preflight into permission to apply an unsuccessful Terraform plan.
 
 The operating distinction is between three kinds of evidence: a status endpoint proves a small authenticated request works; a field-limited query proves a narrowly scoped lookup works; and a Terraform plan requires *all* of its managed-resource refreshes to succeed. In this case the token problem was fixed, the preflight was made narrower, and the full-response latency remained an open NetBox investigation. Keeping those outcomes separate prevented a fast HTTP 200 from being mistaken for a recovered provisioning workflow.
+
+## References
+
+- [NetBox REST API: authentication and field selection](https://netboxlabs.com/docs/netbox/en/stable/integrations/rest-api/) — v2 Bearer tokens and `fields`/`omit` query parameters.
+- [NetBox Terraform provider v5.3.0 release notes](https://github.com/e-breuninger/terraform-provider-netbox/releases/tag/v5.3.0) — introduction of v2-token support.
+- [Terraform `plan` command](https://developer.hashicorp.com/terraform/cli/commands/plan) — default refresh behavior and `-parallelism`.
+- [Terraform vSphere VM Preflight Guardrails](/field-notes/terraform-vsphere-vm-preflight-guardrails/) — related collision-check workflow.
+
+The request timings, failures, and preflight results above are from the incident's operator output and session record; the public documentation explains the mechanisms, not those site-specific measurements.
