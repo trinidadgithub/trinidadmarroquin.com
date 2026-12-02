@@ -7,6 +7,8 @@ tags = ['etcd', 'kubernetes', 'rke2', 'operations']
 categories = ['field-notes']
 +++
 
+For an investigation showing why healthy endpoint checks can coexist with no reboot headroom, see [Three Healthy etcd Endpoints. Zero Maintenance Headroom.](/field-notes/etcd-healthy-endpoints-zero-maintenance-headroom/).
+
 ## Check Cluster Health
 
 ```bash
