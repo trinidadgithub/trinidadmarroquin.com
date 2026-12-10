@@ -11,6 +11,7 @@ The goal of this blog is to document how systems are built, changed, operated, a
 
 ## Series
 
+- [From AI Assistant to Operations Platform](/posts/from-ai-assistant-to-operations-platform/) — an ongoing series on verified investigation, explicit authority, durable workflows, and bounded operational execution, with companion field notes and evolving references.
 - [Retiring Rancher-Managed Kubernetes](/posts/retiring-rancher-managed-kubernetes/) — a four-part series on management cleanup, admission failures, workload reconciliation, storage exceptions, and dependency-ordered shutdown.
 - [Decommissioning Beyond Kubernetes](/posts/decommissioning-beyond-kubernetes/) — a three-part investigation into residual storage, snapshot metadata, and cleanup automation whose results can be verified.
 - [The DevOps Dirty Dozen: Unmasking the Triple D's of Anti-Patterns](/posts/devops-dirty-dozen/) — a twelve-part series on DevOps anti-patterns, systems thinking, and practical improvement habits.
