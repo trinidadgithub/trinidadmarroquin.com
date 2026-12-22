@@ -2,22 +2,20 @@
 title = 'The ESXi Host Returned. The Kubernetes API Did Not.'
 date = 2026-12-22T00:00:00-06:00
 draft = false
-description = 'A Sydney RKE2 outage after an ESXi host reset: etcd recovery, disabled vSphere HA, and the limits of partial vCenter event visibility.'
+description = 'A Sydney RKE2 outage after an ESXi host reset: etcd recovery, disabled vSphere HA, and checking failover settings in vCenter.'
 tags = ['kubernetes', 'rke2', 'etcd', 'vsphere', 'incident-response', 'high-availability']
 categories = ['field-notes']
 +++
 
 The ESXi host was back, and the Kubernetes nodes answered ping. The `syd-1-uat-rke2` API still did not respond, and Rancher reported the cluster unavailable. A host being reachable was not evidence that the VMs, etcd quorum, and control plane had returned together.
 
-This account follows the December 17–22, 2026 investigation. The hardware diagnosis in the vCenter administrator's RCA was **preliminary**, and why vSphere HA had been turned off in the first place remains **under investigation**. All incident times below are UTC: the host failed on **December 17 at about 21:41 UTC**, which was **December 18 at about 08:41 AEDT** in Sydney.
+The host failed on **December 17 at about 21:41 UTC**, which was **December 18 at about 08:41 AEDT** in Sydney. The operational question here is what happened to the Kubernetes cluster when its underlying host and VMs went down, and why returning the host did not immediately return the API.
 
 ## A Host Reset With a Larger VM Blast Radius
 
-The administrator's preliminary RCA placed the host crash between approximately 21:40:22 and 21:41:45 UTC. The hardware management log recorded an uncorrectable CPU machine check, followed by a power-off and power-on. ESXi recorded no purple screen or crash dump for the event. The host booted again at 21:44:30 and reconnected to vCenter at 21:46:56, with its datastores mounted.
+The host stopped responding around 21:41 UTC. It booted again at 21:44:30 and reconnected to vCenter at 21:46:56, with its datastores mounted.
 
-The machine check is strong evidence of a hardware-level reset, **not** a confirmed diagnosis of a defective CPU. The administrator identified hardware fault and older firmware/microcode as possibilities pending the vendor's analysis. The management controller's clock was about six to seven minutes behind; aligning its events with ESXi, vCenter, and monitoring timestamps mattered before building the timeline.
-
-The RCA reports **17 VMs on the host** before the reset. It also reports that the VMs returned gradually, rather than through automatic failover. That is a host-wide count, not an independently verified list of 17 Kubernetes nodes or proof of the final state of every affected VM.
+The host's last pre-failure heartbeat counted **17 VMs**. That is a host-wide count, not 17 Kubernetes nodes. Those VMs returned gradually, not through an observed automatic HA failover. The short host outage and the longer VM recovery were different intervals.
 
 ## Check etcd, Not Just VM Power State
 
@@ -29,13 +27,19 @@ An etcd member's retained log stopped at 21:40:03, just before the host failure,
 
 These checks prove the later etcd recovery. They do **not** pinpoint the precise interval of quorum loss or prove that etcd alone explained every minute of API unavailability: no control-plane or API-server logs from the outage were retained in this conversation. The host loss and delayed return of its etcd VMs make quorum loss a plausible explanation, not a fully demonstrated root-cause chain.
 
-## Kubernetes HA Could Not Restart the Missing VMs
+## vSphere HA Was Not Available to Restart the VMs
 
-A read-only vCenter investigation found a cluster reconfiguration event on **December 18 at 20:05 UTC** that changed vSphere HA from disabled to enabled. The administrator's RCA also records HA as disabled before the host failure. There was no observed HA restart for this incident. The exact reason HA had previously been disabled is **still under investigation**; this record does not identify who disabled it, when they did so, or why.
+Read-only vCenter events showed vSphere HA disabled during the failure and a cluster reconfiguration on **December 18 at 20:05 UTC** changing it from disabled to enabled. There was no observed HA restart during the incident.
 
-The vCenter account could see DRS power-on events as VMs returned, but a `DrsVmPoweredOnEvent` is **not** evidence that vSphere HA restarted the VM. HA was enabled **the following day**, after the immediate recovery; it did not bring the cluster back that night. Enabling HA improves the response available for a future host failure, subject to VM restart policy and spare resources. At the later check, HA admission control was off, so the configuration did not reserve capacity for restarting every VM after a host loss.
+The vCenter account could see DRS power-on events as VMs returned, but a `DrsVmPoweredOnEvent` is **not** evidence that vSphere HA restarted the VM. HA was enabled **the following day**, after the immediate recovery; it did not bring the cluster back that night. As [Broadcom explains](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/how-vsphere-ha-works.html), vSphere HA monitors hosts in an HA cluster and attempts to restart VMs from a failed host on alternate hosts. That VM-level mechanism complements, rather than replaces, Kubernetes quorum and control-plane checks.
 
-There was another visibility limit: the read-only account exposed power events for **ten** VMs, while the administrator's host heartbeat reported **17**. Some event entries were permission-restricted. Ten was a floor for what this account could inspect, not evidence that only ten VMs were addressed or that seven remained down. A full-access reconciliation of the host's pre-failure VM inventory, power-on events, and current placement is still needed before making an all-VM recovery claim.
+At the later check, HA admission control was off. Broadcom's [vSphere HA admission control guidance](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/vsphere-ha-admission-control.html) says that without it there is no assurance enough resources remain to restart the expected number of VMs after a failure. Enabling HA alone does not establish reserved failover capacity.
+
+The read-only account exposed power events for **ten** VMs, while the host heartbeat counted **17** before the reset. Some events were permission-restricted. Ten was the visible subset, not proof that seven VMs remained down; the available events do not establish the final state of every VM.
+
+## Check HA Settings in vCenter
+
+In the vSphere Client, select the cluster, open **Configure → vSphere Availability → Edit**, and review **Failures and responses** for the host-failure behavior and **Admission Control** for the number of host failures the cluster is configured to tolerate and how failover capacity is defined. Broadcom documents these controls in [Configuring vSphere Availability Settings](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/configuring-cluster-settings.html) and [Configure Admission Control](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/configuring-cluster-settings/configure-admission-control.html). Check the affected VMs' restart settings and the surviving hosts' available capacity as well; a setting's presence is not a failover test.
 
 ## What This Incident Changed
 
@@ -44,9 +48,9 @@ For a Kubernetes cluster on vSphere, I would verify the layers separately after 
 1. **Host and VM recovery:** establish the corrected timeline, identify the VMs actually affected, and distinguish DRS placement from an HA restart.
 2. **Data plane for the control plane:** check etcd membership, leader and endpoint health with the RKE2 container's tools; do not substitute ping or VM power state.
 3. **Kubernetes service:** check the API directly and confirm cluster health in Rancher after etcd recovers.
-4. **Future failover:** establish whether HA is enabled, why it was disabled if it was, whether the affected VMs are covered, and whether surviving hosts have restart capacity.
+4. **Future failover:** check HA status, host-failure response, VM restart settings, admission control, and capacity on surviving hosts.
 
-The observed end state was a healthy three-member etcd cluster and an operator-confirmed healthy UAT cluster. The vendor's hardware conclusion, the reason for HA's earlier disablement, and the disposition of every VM on the failed host remain open. Those boundaries are part of the incident, not footnotes to omit.
+The observed end state was a healthy three-member etcd cluster and an operator-confirmed healthy UAT cluster. The lesson is not merely to turn HA on: verify the VM restart path, then independently verify etcd and the Kubernetes API.
 
 ## Related Reading
 
