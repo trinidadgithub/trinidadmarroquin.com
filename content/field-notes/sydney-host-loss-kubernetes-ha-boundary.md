@@ -52,6 +52,13 @@ For a Kubernetes cluster on vSphere, I would verify the layers separately after 
 
 The observed end state was a healthy three-member etcd cluster and an operator-confirmed healthy UAT cluster. The lesson is not merely to turn HA on: verify the VM restart path, then independently verify etcd and the Kubernetes API.
 
+## References
+
+- Broadcom, [How vSphere HA Works](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/how-vsphere-ha-works.html) — host monitoring and VM restart on alternate hosts.
+- Broadcom, [Configuring vSphere Availability Settings](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/configuring-cluster-settings.html) — failure responses and admission-control settings in the vSphere Client.
+- Broadcom, [Configure Admission Control](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/configuring-cluster-settings/configure-admission-control.html) — the vCenter navigation path and failover-capacity options.
+- Broadcom, [vSphere HA Admission Control](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-availability/creating-and-using-vsphere-ha-clusters/vsphere-ha-admission-control.html) — why disabled admission control provides no assurance of restart capacity.
+
 ## Related Reading
 
 - [RKE2 Control-Plane Placement Across vSphere Failure Domains](/posts/rke2-control-plane-placement-vsphere-failure-domains/) — the design problem this incident makes concrete.
