@@ -1,7 +1,7 @@
 +++
 title = 'The ESXi Host Returned. The Kubernetes API Did Not.'
 date = 2026-12-22T00:00:00-06:00
-draft = true
+draft = false
 description = 'A Sydney RKE2 outage after an ESXi host reset: etcd recovery, disabled vSphere HA, and the limits of partial vCenter event visibility.'
 tags = ['kubernetes', 'rke2', 'etcd', 'vsphere', 'incident-response', 'high-availability']
 categories = ['field-notes']
