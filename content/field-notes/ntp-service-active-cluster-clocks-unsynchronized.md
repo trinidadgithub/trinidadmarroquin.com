@@ -1,7 +1,7 @@
 +++
 title = 'The NTP Service Was Active. The Cluster Clocks Were Not Synchronized.'
 date = 2026-12-08T00:00:00-06:00
-draft = true
+draft = false
 description = 'An RKE2 fleet time-synchronization investigation: service state versus clock state, failed public NTP, measured offsets, internal sources, and control-plane maintenance gates.'
 tags = ['kubernetes', 'rke2', 'ntp', 'time-synchronization', 'etcd', 'operations']
 categories = ['field-notes']

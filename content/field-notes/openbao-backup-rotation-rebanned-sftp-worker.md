@@ -1,7 +1,7 @@
 +++
 title = 'The OpenBao Backup Worked. Rotation Broke the Next One.'
 date = 2026-12-08T00:00:00-06:00
-draft = true
+draft = false
 description = 'An OpenBao backup timeline in which one successful Raft snapshot upload was followed by broken SFTP retention commands, a recurring worker-IP ban, and failed scheduled backups.'
 tags = ['openbao', 'kubernetes', 'backup', 'sftp', 'cronjob', 'incident-response']
 categories = ['field-notes']
