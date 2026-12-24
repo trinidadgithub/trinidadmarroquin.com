@@ -1,7 +1,7 @@
 +++
 title = 'The SFTP Port Was Open. CrushFTP Had Banned the Worker.'
 date = 2026-12-08T00:00:00-06:00
-draft = true
+draft = false
 description = 'Tracing failed OpenBao snapshot uploads past a successful TCP handshake to persistent CrushFTP worker-IP bans, and validating targeted recovery without weakening global protection.'
 tags = ['kubernetes', 'crushftp', 'sftp', 'backup', 'networking', 'incident-response']
 categories = ['field-notes']
